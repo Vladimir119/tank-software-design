@@ -162,7 +162,10 @@ class CombatTest {
         Tank player = tank(0, 0);
         Tree tree = new Tree(new Cell(0, 1));
         GameWorld world = new GameWorld(new Field(5, 3, List.of(tree)), List.of(player));
-        SceneObjects scene = new SceneObjects();
+        SceneObjects scene = new SceneObjects((object, layer) -> new ObjectView() {
+            public void draw(com.badlogic.gdx.graphics.g2d.Batch batch) { }
+            public com.badlogic.gdx.math.Rectangle bounds() { return new com.badlogic.gdx.math.Rectangle(); }
+        }, null);
         world.subscribe(scene);
         world.subscribe(scene);
         assertEquals(world.objects(), scene.objects());

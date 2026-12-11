@@ -2,6 +2,7 @@ package ru.mipt.bit.platformer;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import ru.mipt.bit.platformer.graphics.*;
@@ -18,6 +19,7 @@ public final class GameDesktopLauncher extends ApplicationAdapter {
     private GameSession session;
     private GameWorld world;
     private SceneObjects scene;
+    private GameTextures textures;
 
     public GameDesktopLauncher(LevelSource levels, float moveDuration) {
         this.levels = Objects.requireNonNull(levels);
@@ -30,13 +32,17 @@ public final class GameDesktopLauncher extends ApplicationAdapter {
         Random random = new Random();
         List<Tank> tanks = new TankSpawner(random).spawn(level, 5, moveDuration);
         world = new GameWorld(level.field(), tanks);
-        scene = new SceneObjects();
-        world.subscribe(scene);
         Tank player = tanks.get(0);
-        GameRenderer renderer = new GameRenderer("level.tmx", "images/tank_blue.png", "images/greenTree.png",
-                level.field().width(), level.field().height(), scene, player);
+        textures = new GameTextures();
+        ViewRegistry views = new ViewRegistry();
+        views.register(Tank.class, (tank, layer) -> new TankRenderer(tank, layer, textures.tank(), tank == player, Interpolation.smooth));
+        views.register(Tree.class, (tree, layer) -> new TreeRenderer(tree, layer, textures.tree()));
+        views.register(Bullet.class, (bullet, layer) -> new BulletRenderer(bullet, layer, textures.bullet()));
+        GameRenderer renderer = new GameRenderer("level.tmx", level.field().width(), level.field().height(), views);
+        scene = renderer.scene();
+        world.subscribe(scene);
         HealthDisplay health = new HealthDisplay();
-        GameView view = new HealthBarView(renderer, scene, health, renderer.camera(), renderer.tileWidth(), renderer.tileHeight());
+        GameView view = new HealthBarView(renderer, scene, health, renderer.camera());
         KeyboardController keyboard = new KeyboardController(key -> Gdx.input.isKeyPressed(key));
         bindMovement(keyboard, player, world, Direction.UP, UP, W);
         bindMovement(keyboard, player, world, Direction.LEFT, LEFT, A);
@@ -65,6 +71,7 @@ public final class GameDesktopLauncher extends ApplicationAdapter {
     public void dispose() {
         if (world != null && scene != null) world.unsubscribe(scene);
         if (session != null) session.close();
+        if (textures != null) textures.close();
     }
 
     public static void main(String[] args) {

@@ -1,8 +1,6 @@
 package ru.mipt.bit.platformer.graphics;
 
 import com.badlogic.gdx.graphics.Camera;
-import com.badlogic.gdx.graphics.Pixmap;
-import com.badlogic.gdx.graphics.Texture;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.OrthographicCamera;
@@ -12,7 +10,6 @@ import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
-import ru.mipt.bit.platformer.model.*;
 import static com.badlogic.gdx.graphics.GL20.GL_COLOR_BUFFER_BIT;
 import static ru.mipt.bit.platformer.util.GdxGameUtils.*;
 
@@ -21,21 +18,10 @@ public final class GameRenderer implements GameView {
     private final TiledMap map;
     private final TiledMapTileLayer layer;
     private final OrthogonalTiledMapRenderer ground;
-    private final TankRenderer tankRenderer;
-    private final TreeRenderer treeRenderer;
     private final FitViewport viewport;
     private final SceneObjects scene;
-    private final Tank player;
-    private final Texture bulletTexture;
 
-    public GameRenderer(String mapPath, String tankPath, String treePath, int width, int height, SceneObjects scene, Tank player) {
-        this.scene = scene;
-        this.player = player;
-        Pixmap pixel = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-        pixel.setColor(1, 1, 1, 1);
-        pixel.fill();
-        bulletTexture = new Texture(pixel);
-        pixel.dispose();
+    public GameRenderer(String mapPath, int width, int height, ObjectViewFactory factory) {
         map = new TmxMapLoader().load(mapPath);
         TiledMapTileLayer original = getSingleLayer(map);
         layer = new TiledMapTileLayer(width, height, original.getTileWidth(), original.getTileHeight());
@@ -47,8 +33,7 @@ public final class GameRenderer implements GameView {
         map.getLayers().remove(original);
         map.getLayers().add(layer);
         ground = (OrthogonalTiledMapRenderer) createSingleLayerMapRenderer(map, batch);
-        tankRenderer = new TankRenderer(layer, tankPath);
-        treeRenderer = new TreeRenderer(layer, treePath);
+        scene = new SceneObjects(factory, layer);
         viewport = new FitViewport(width * layer.getTileWidth(), height * layer.getTileHeight());
     }
 
@@ -61,25 +46,12 @@ public final class GameRenderer implements GameView {
         batch.setProjectionMatrix(viewport.getCamera().combined);
         ground.render();
         batch.begin();
-        for (GameObject object : scene.objects()) {
-            if (object instanceof Tank tank) {
-                if (tank == player) batch.setColor(1, 1, 1, 1);
-                else batch.setColor(1, 0.55f, 0.55f, 1);
-                tankRenderer.draw(batch, tank);
-            } else if (object instanceof Tree tree) {
-                batch.setColor(1, 1, 1, 1);
-                treeRenderer.draw(batch, tree);
-            } else if (object instanceof Bullet bullet) {
-                batch.setColor(1, 0.85f, 0.1f, 1);
-                float x = (bullet.position().x() + 0.5f + bullet.direction().dx() * bullet.progress()) * tileWidth();
-                float y = (bullet.position().y() + 0.5f + bullet.direction().dy() * bullet.progress()) * tileHeight();
-                batch.draw(bulletTexture, x - 7, y - 7, 14, 14);
-            }
-        }
+        for (ObjectView view : scene.views()) view.draw(batch);
         batch.setColor(1, 1, 1, 1);
         batch.end();
     }
 
+    public SceneObjects scene() { return scene; }
     public Camera camera() { return viewport.getCamera(); }
     public int tileWidth() { return layer.getTileWidth(); }
     public int tileHeight() { return layer.getTileHeight(); }
@@ -88,9 +60,6 @@ public final class GameRenderer implements GameView {
 
     @Override
     public void close() {
-        bulletTexture.dispose();
-        treeRenderer.close();
-        tankRenderer.close();
         ground.dispose();
         map.dispose();
         batch.dispose();

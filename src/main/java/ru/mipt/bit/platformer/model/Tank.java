@@ -56,6 +56,11 @@ public final class Tank implements GameObject {
     @Override
     public void live(float delta, GameWorld world) { update(delta); }
 
+    @Override
+    public double timeToTransition() {
+        return alive() && progress < 1 ? (1.0 - progress) * moveDuration : Double.POSITIVE_INFINITY;
+    }
+
     public boolean alive() { return health > 0; }
     public int health() { return health; }
     public int maxHealth() { return maxHealth; }
