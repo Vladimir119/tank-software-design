@@ -9,7 +9,7 @@ public final class Bullet implements GameObject {
     private final Tank owner;
     private final int damage;
     private final float stepDuration;
-    private float elapsed;
+    private double elapsed;
 
     public Bullet(Cell position, Direction direction, Tank owner, int damage, float stepDuration) {
         this.position = Objects.requireNonNull(position);
@@ -25,18 +25,22 @@ public final class Bullet implements GameObject {
     @Override
     public void live(float delta, WorldAccess world) {
         if (!Float.isFinite(delta) || delta < 0) throw new IllegalArgumentException("Invalid delta");
-        if (!world.contains(this) || world.collide(this)) return;
-        elapsed += delta;
-        while (elapsed >= stepDuration && world.contains(this)) {
-            elapsed -= stepDuration;
-            position = position.next(direction);
-            if (world.collide(this)) return;
-        }
+        if (world.contains(this)) advance(delta);
     }
+
+    void advance(double delta) { elapsed += delta; }
+
+    void transition() {
+        position = position.next(direction);
+        elapsed = 0;
+    }
+
+    @Override
+    public double timeToTransition() { return Math.max(0, stepDuration - elapsed); }
 
     public Cell position() { return position; }
     public Direction direction() { return direction; }
     public Tank owner() { return owner; }
     public int damage() { return damage; }
-    public float progress() { return elapsed / stepDuration; }
+    public float progress() { return (float) (elapsed / stepDuration); }
 }

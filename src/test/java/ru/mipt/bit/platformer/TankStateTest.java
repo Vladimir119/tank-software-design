@@ -136,6 +136,22 @@ class TankStateTest {
         assertInstanceOf(LightTankState.class, tank.state());
     }
 
+    @Test void worldSchedulesTransitionsUsingCurrentStateSpeed() {
+        for (int health : new int[] {70, 14}) {
+            Tank tank = tank(health);
+            GameWorld world = new GameWorld(new Field(4, 1, List.of()), List.of(tank));
+            tank.move(Direction.RIGHT, world);
+            float duration = health == 70 ? 0.8f : 1.2f;
+            assertEquals(duration, tank.timeToTransition(), 0.00001);
+            world.live(duration / 2);
+            assertEquals(0.5f, tank.progress(), 0.00001f);
+            assertEquals(duration / 2, tank.timeToTransition(), 0.00001);
+            world.live(duration / 2 + 0.00001f);
+            assertEquals(new Cell(1, 0), tank.position());
+            assertEquals(Double.POSITIVE_INFINITY, tank.timeToTransition());
+        }
+    }
+
     private WorldAccess port(List<GameObject> objects) {
         return new WorldAccess() {
             public boolean contains(GameObject object) { return true; }

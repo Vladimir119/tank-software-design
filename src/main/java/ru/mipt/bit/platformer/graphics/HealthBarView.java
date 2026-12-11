@@ -3,7 +3,7 @@ package ru.mipt.bit.platformer.graphics;
 import ru.mipt.bit.platformer.application.port.GameView;
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
-import com.badlogic.gdx.math.Interpolation;
+import com.badlogic.gdx.math.Rectangle;
 import ru.mipt.bit.platformer.model.*;
 
 /** Infrastructure output adapter: decorates GameView with health bars. */
@@ -12,18 +12,14 @@ public final class HealthBarView implements GameView {
     private final SceneObjects scene;
     private final HealthDisplay display;
     private final Camera camera;
-    private final int tileWidth;
-    private final int tileHeight;
     private final ShapeRenderer shapes = new ShapeRenderer();
 
     public HealthBarView(GameView base, SceneObjects scene, HealthDisplay display,
-                         Camera camera, int tileWidth, int tileHeight) {
+                         Camera camera) {
         this.base = base;
         this.scene = scene;
         this.display = display;
         this.camera = camera;
-        this.tileWidth = tileWidth;
-        this.tileHeight = tileHeight;
     }
 
     @Override
@@ -32,18 +28,20 @@ public final class HealthBarView implements GameView {
         if (!display.visible()) return;
         shapes.setProjectionMatrix(camera.combined);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-        for (GameObject object : scene.objects()) {
-            if (!(object instanceof Tank tank)) continue;
-            float progress = Interpolation.smooth.apply(tank.progress());
-            float x = (tank.position().x() + (tank.destination().x() - tank.position().x()) * progress + 0.5f) * tileWidth;
-            float y = (tank.position().y() + (tank.destination().y() - tank.position().y()) * progress + 0.5f) * tileHeight;
-            float width = tileWidth * 0.6f;
+        for (ObjectView view : scene.views()) {
+            if (view.healthFraction() < 0) continue;
+            Rectangle bar = barBounds(view);
             shapes.setColor(0.2f, 0.1f, 0.1f, 1);
-            shapes.rect(x - width / 2, y + tileHeight * 0.32f, width, 8);
+            shapes.rect(bar.x, bar.y, bar.width, bar.height);
             shapes.setColor(0.2f, 0.9f, 0.2f, 1);
-            shapes.rect(x - width / 2, y + tileHeight * 0.32f, width * tank.health() / tank.maxHealth(), 8);
+            shapes.rect(bar.x, bar.y, bar.width * view.healthFraction(), bar.height);
         }
         shapes.end();
+    }
+
+    public static Rectangle barBounds(ObjectView view) {
+        Rectangle bounds = view.bounds();
+        return new Rectangle(bounds.x, bounds.y + bounds.height + 6, bounds.width, 8);
     }
 
     @Override

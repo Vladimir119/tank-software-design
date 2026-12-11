@@ -52,38 +52,71 @@ public final class GameWorld implements WorldAccess {
     }
 
     public boolean collide(Bullet bullet) {
-        if (!contains(bullet)) return true;
-        if (!field.contains(bullet.position())) {
-            remove(bullet);
-            return true;
-        }
-        for (GameObject other : List.copyOf(objects)) {
-            if (other == bullet || other == bullet.owner()) continue;
-            boolean hit = other.position().equals(bullet.position());
-            if (other instanceof Tank tank) hit |= tank.destination().equals(bullet.position());
-            if (!hit) continue;
-            remove(bullet);
-            if (other instanceof Tank tank) {
-                tank.damage(bullet.damage());
-                if (!tank.alive()) remove(tank);
-            } else if (other instanceof Bullet) {
-                remove(other);
+        resolveCollisions(Map.of());
+        return !contains(bullet);
+    }
+
+    private void resolveCollisions(Map<Bullet, Cell> previous) {
+        List<Bullet> bullets = objects.stream().filter(Bullet.class::isInstance).map(Bullet.class::cast).toList();
+        Set<GameObject> removed = new LinkedHashSet<>();
+        Map<Tank, Integer> damage = new LinkedHashMap<>();
+        for (Bullet bullet : bullets) {
+            if (!field.contains(bullet.position())) removed.add(bullet);
+            for (GameObject other : objects) {
+                if (other == bullet.owner() || other instanceof Bullet) continue;
+                boolean hit = other.position().equals(bullet.position());
+                if (other instanceof Tank tank) hit |= tank.destination().equals(bullet.position());
+                if (!hit) continue;
+                removed.add(bullet);
+                if (other instanceof Tank tank) damage.merge(tank, bullet.damage(), Integer::sum);
             }
-            return true;
         }
-        return false;
+        for (int i = 0; i < bullets.size(); i++) {
+            Bullet first = bullets.get(i);
+            for (int j = i + 1; j < bullets.size(); j++) {
+                Bullet second = bullets.get(j);
+                boolean sameCell = first.position().equals(second.position());
+                boolean swapped = previous.containsKey(first) && previous.containsKey(second)
+                        && first.position().equals(previous.get(second))
+                        && second.position().equals(previous.get(first));
+                if (sameCell || swapped) {
+                    removed.add(first);
+                    removed.add(second);
+                }
+            }
+        }
+        damage.forEach((tank, amount) -> {
+            tank.damage(amount);
+            if (!tank.alive()) removed.add(tank);
+        });
+        removed.forEach(this::remove);
     }
 
     public void live(float delta) {
         if (!Float.isFinite(delta) || delta < 0) throw new IllegalArgumentException("Invalid delta");
-        float remaining = delta;
+        double remaining = delta;
         do {
-            float step = Math.min(remaining, 0.02f);
+            for (GameObject object : List.copyOf(objects)) {
+                if (object instanceof Tank tank && !tank.alive()) remove(tank);
+            }
+            resolveCollisions(Map.of());
+            double step = remaining;
+            for (GameObject object : objects) step = Math.min(step, object.timeToTransition());
+            List<Bullet> due = new ArrayList<>();
+            Map<Bullet, Cell> previous = new LinkedHashMap<>();
+            for (GameObject object : objects) {
+                if (object instanceof Bullet bullet) {
+                    previous.put(bullet, bullet.position());
+                    if (bullet.timeToTransition() <= step) due.add(bullet);
+                }
+            }
             for (GameObject object : List.copyOf(objects)) {
                 if (!contains(object)) continue;
-                if (object instanceof Tank tank && !tank.alive()) remove(tank);
-                else object.live(step, this);
+                if (object instanceof Bullet bullet) bullet.advance(step);
+                else object.live((float) step, this);
             }
+            for (Bullet bullet : due) if (contains(bullet)) bullet.transition();
+            resolveCollisions(previous);
             remaining -= step;
         } while (remaining > 0);
     }

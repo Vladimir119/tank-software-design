@@ -4,7 +4,7 @@
 | --- | --- |
 | Domain | Tank, Bullet, Tree, Field, Cell, Direction, GameObject, GameWorld, TankState и его реализации, TankStates, LevelData, TankSpawner |
 | Application | GameSession, Command и команды, HealthDisplay, порты GameView, ControlStrategy, LevelSource |
-| Infrastructure | GameDesktopLauncher, LaunchOptions, KeyboardController, RandomController, реализации LevelSource, TextLevelParser, SceneObjects, рендереры и util |
+| Infrastructure | GameDesktopLauncher, LaunchOptions, KeyboardController, RandomController, реализации LevelSource, TextLevelParser, SceneObjects, ObjectView, ObjectViewFactory, ViewRegistry, GameTextures, рендереры и util |
 
 Порты приложения находятся в `application.port`. Ввод реализует ControlStrategy,
 графика — GameView, источники уровней — LevelSource. SceneObjects принимает
@@ -25,3 +25,8 @@ TankState — интерфейс доменного поведения, не п�
 включительно — среднее, меньше 15% — тяжёлое. Смена состояния меняет скорость
 оставшейся части текущего шага. Новое поведение можно реализовать через TankState
 и назначить методом changeState; скорость движения и перезарядки задаются отдельно.
+
+Фабрики ObjectView регистрируются в launcher. SceneObjects создаёт и удаляет
+представления по событиям мира. GameRenderer обходит общий контракт ObjectView,
+а HealthBarView берёт актуальные границы из него после отрисовки. Интерполяция
+танка задаётся только при сборке TankRenderer и применяется через TileMovement.
